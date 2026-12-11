@@ -41,7 +41,19 @@ jobs:
 
       - name: Install Rust toolchain
         run: |
-          command -v cargo >/dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          set -euo pipefail
+          if ! command -v cargo >/dev/null; then
+            case "$(uname -m)" in
+              x86_64) target=x86_64-unknown-linux-gnu; sha256=a3339fb004c3d0bb9862ba0bce001861fe5cbde9c10d16591eb3f39ee6cd3e7f ;;
+              aarch64) target=aarch64-unknown-linux-gnu; sha256=c64b33db2c6b9385817ec0e49a84bcfe018ed6e328fe755c3c809580cc70ce7a ;;
+              *) echo "unsupported runner arch: $(uname -m)" >&2; exit 1 ;;
+            esac
+            work="$RUNNER_TEMP/rustup-pinned"
+            mkdir -p "$work"
+            curl -fsSL "https://static.rust-lang.org/rustup/archive/1.28.1/$target/rustup-init" -o "$work/rustup-init"
+            echo "$sha256  $work/rustup-init" | sha256sum -c -
+            "$work/rustup-init" -y --profile minimal --default-toolchain 1.90.0
+          fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Install Cedar CLI
